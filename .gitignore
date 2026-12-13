@@ -1,0 +1,16 @@
+# Build output and signing material — never commit these
+build/
+*.apk
+*.idsig
+*.keystore
+*.jks
+
+# Android / emulator local state
+.android/
+*.img
+local.properties
+
+# Editor / OS noise
+.DS_Store
+*.swp
+*~
