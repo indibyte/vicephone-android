@@ -8,6 +8,8 @@ game-data feed.
 
 ![Home screen on the emulator](docs/home.jpg)
 
+![Contacts screen with memoji avatars](docs/contacts.jpg)
+
 ## Features
 
 - **Home screen** with Reminders card, wanted stars, circular in-game tiles
@@ -90,11 +92,11 @@ as above. On the emulator you can shortcut the copy:
 `adb push vicephone-import.json /sdcard/Download/`.
 
 Limits of what the save actually contains (verified against a real save):
-message texts are template hashes — only those present in the runtime-names
-dictionary are recovered (52 of 758 in the reference save; thread→contact
-identity is not stored, so direct chats show as “Unknown contact” and group
-chats are named from their opener); unresolved contacts likewise have no
-readable name yet. Photo files, social-post authors/media, article bodies,
+message texts are label hashes — 694 of 758 in the reference save were
+recovered from the game dump's text tables (bundled as
+`tools/message_texts.json`); thread→contact identity is not stored, so only
+group chats (named from their opener) are shown; 14 of the 55 contacts still
+have no readable name. Photo files, social-post authors/media, article bodies,
 fitness attribute names, and weather temperature/forecast live in game data
 files, not the save — those sections keep their seeded content (fitness
 health and weather season do come from the save).
