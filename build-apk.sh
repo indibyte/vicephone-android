@@ -5,8 +5,14 @@ OUT="$PROJ/build"
 SDK="$HOME/gta6phone-build/android-sdk"
 BT="$SDK/build-tools/34.0.0"
 PLATFORM="$SDK/platforms/android-34/android.jar"
+# Windows build-tools ship d8/apksigner as .bat only (no bare/.exe name)
+D8="$BT/d8"; [ -f "$BT/d8.bat" ] && D8="$BT/d8.bat"
+APKSIGNER="$BT/apksigner"; [ -f "$BT/apksigner.bat" ] && APKSIGNER="$BT/apksigner.bat"
 export JAVA_HOME="$(cat "$HOME/gta6phone-build/toolchain/.javahome")"
-export PATH="$JAVA_HOME/bin:$BT:$SDK/platform-tools:$PATH"
+# Windows/Git Bash: PATH entries must be MSYS paths (/c/...), while JAVA_HOME
+# itself stays a C:/... path so the build-tools .bat wrappers can use it.
+MSYS_JAVA_HOME="$(command -v cygpath >/dev/null && cygpath -u "$JAVA_HOME" || echo "$JAVA_HOME")"
+export PATH="$MSYS_JAVA_HOME/bin:$BT:$SDK/platform-tools:$PATH"
 
 mkdir -p "$OUT/classes" "$OUT/dex"
 
@@ -35,7 +41,7 @@ echo ">> dexing (d8) — ALL classes incl. anonymous inner classes (\$1, \$2, \$
 # NoClassDefFoundError: MainActivity$1 on launch. Always dex every .class.
 rm -rf "$OUT/dex"; mkdir -p "$OUT/dex"
 # shellcheck disable=SC2046
-"$BT/d8" --lib "$PLATFORM" --min-api 26 \
+"$D8" --lib "$PLATFORM" --min-api 26 \
   --output "$OUT/dex" $(find "$OUT/classes" -name '*.class' | sort)
 echo ">> classes in dex:"
 "$BT/dexdump" -f "$OUT/dex/classes.dex" 2>/dev/null | grep -E "^Class descriptor" | sort || true
@@ -55,9 +61,9 @@ if [ ! -f "$KS" ]; then
 fi
 
 echo ">> signing"
-"$BT/apksigner" sign --ks "$KS" --ks-pass pass:vicephone --key-pass pass:vicephone \
+"$APKSIGNER" sign --ks "$KS" --ks-pass pass:vicephone --key-pass pass:vicephone \
   --out "$OUT/VicePhone.apk" "$OUT/aligned.apk"
-"$BT/apksigner" verify --verbose "$OUT/VicePhone.apk" | head -20
+"$APKSIGNER" verify --verbose "$OUT/VicePhone.apk" | head -20
 
 cp "$OUT/VicePhone.apk" "$HOME/VicePhone.apk"
 echo "DONE: $HOME/VicePhone.apk"

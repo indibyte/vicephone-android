@@ -30,7 +30,7 @@
     var rows = '';
     (VP.state.chats || []).filter(function (c) { return c.unread > 0; }).forEach(function (c) {
       var last = c.messages[c.messages.length - 1] || {};
-      rows += '<div class="listrow" onclick="VP.openChat(\'' + c.id + '\')">' + VP.avatar(c.name, c.grad) +
+      rows += '<div class="listrow" onclick="VP.openChat(\'' + c.id + '\')">' + VP.avatar(c.name, c.grad, '', c.avatar || c.id) +
         '<div class="grow"><div class="ttl">' + VP.esc(c.name) + '</div><div class="sub ellipsis">' + VP.esc(last.t || '') + '</div></div>' +
         '<span class="chip pink">' + c.unread + ' new</span></div>';
     });

@@ -10,6 +10,12 @@ build/
 *.img
 local.properties
 
+# Save-derived data — private progression, never commit these
+vicephone-import.json
+vicephone-import.json.bak
+decrypted*.json
+SARC*.json
+
 # Editor / OS noise
 .DS_Store
 *.swp

@@ -19,6 +19,10 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
+import android.net.Uri;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 
 /**
  * Vice Phone - a self-contained, offline "in-game phone" companion.
@@ -29,6 +33,8 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private SharedPreferences prefs;
+    private static final int REQ_IMPORT_FILE = 4242;
+    private static final int MAX_IMPORT_BYTES = 1024 * 1024;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -65,6 +71,42 @@ public class MainActivity extends Activity {
         hideSystemBars();
         registerBackCallback();
         web.loadUrl("file:///android_asset/www/index.html");
+    }
+
+    private void toast(String msg) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+    }
+
+    /** Result of the SAF import-file picker: read the picked JSON (capped) and hand it to JS. */
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_IMPORT_FILE || resultCode != RESULT_OK
+                || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        try {
+            InputStream in = getContentResolver().openInputStream(uri);
+            if (in == null) { toast("Could not open import file"); return; }
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n, total = 0;
+            boolean tooBig = false;
+            while ((n = in.read(buf)) != -1) {
+                total += n;
+                if (total > MAX_IMPORT_BYTES) { tooBig = true; break; }
+                bos.write(buf, 0, n);
+            }
+            in.close();
+            if (tooBig) { toast("Import file too large (max 1 MB)"); return; }
+            String text = new String(bos.toByteArray(), "UTF-8");
+            if (web != null) {
+                web.evaluateJavascript(
+                        "window.VP&&VP.onImportFile&&VP.onImportFile("
+                                + JSONObject.quote(text) + ")", null);
+            }
+        } catch (Exception e) {
+            toast("Could not read import file");
+        }
     }
 
     /**
@@ -187,6 +229,26 @@ public class MainActivity extends Activity {
                     i.setType("text/plain");
                     i.putExtra(Intent.EXTRA_TEXT, text);
                     startActivity(Intent.createChooser(i, "Share"));
+                }
+            });
+        }
+
+        /** Open the system file picker for a Vice Phone import JSON (SAF: no permission needed). */
+        @JavascriptInterface
+        public void pickImportFile() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                        i.addCategory(Intent.CATEGORY_OPENABLE);
+                        i.setType("*/*");
+                        i.putExtra(Intent.EXTRA_MIME_TYPES,
+                                new String[]{"application/json", "text/plain"});
+                        startActivityForResult(i, REQ_IMPORT_FILE);
+                    } catch (Exception e) {
+                        toast("No file picker available");
+                    }
                 }
             });
         }

@@ -77,19 +77,52 @@ VP.exportData=function(){
    +'<button class="btn" onclick="VP.shareText(document.getElementById(\'expBox\').value)">Share JSON</button></div>');
 };
 VP.importData=function(){
-  VP.modal('<h2>Import game data</h2><p class="sub">Paste a Vice Phone JSON export. Missing fields fall back to defaults; invalid JSON is rejected.</p>'
+  VP.modal('<h2>Import game data</h2><p class="sub">Pick a vicephone-import.json from your PC save export, or paste a Vice Phone JSON export. Missing fields fall back to defaults; invalid JSON is rejected.</p>'
    +'<textarea id="impBox" placeholder=\'{"player":{"cash":5000}, ...}\'></textarea>'
    +'<div class="btn-row"><button class="btn ghost" onclick="VP.closeModal()">Cancel</button>'
+   +'<button class="btn cyan" onclick="VP.pickImportFile()">Pick JSON file…</button>'
    +'<button class="btn lime" onclick="VP.applyImport()">Apply import</button></div>');
 };
+VP.pickImportFile=function(){
+  if(window.AndroidBridge&&AndroidBridge.pickImportFile){AndroidBridge.pickImportFile();}
+  else{VP.toast('File picker is available in the Android app',false);}
+};
+VP.onImportFile=function(text){VP.applyImportText(text,'Imported save file');};
 VP.applyImport=function(){
   var box=document.getElementById('impBox'); if(!box)return;
-  try{
-    var parsed=JSON.parse(box.value);
-    VP.state=VP.normalize(parsed); VP.dataSource='Imported JSON feed';
-    VP.save(); VP.closeModal(); VP.goHome();
-    VP.toast('Game data imported');
-  }catch(e){ VP.toast('Invalid JSON — nothing changed',false); }
+  VP.applyImportText(box.value,'Imported JSON feed');
+};
+VP.applyImportText=function(text,source){
+  var parsed;
+  try{parsed=JSON.parse(text);}catch(e){VP.toast('Invalid JSON — nothing changed',false);return;}
+  if(parsed&&parsed.saveInfo){VP.pendingImport={parsed:parsed,source:source||'Imported JSON feed'};VP.confirmImport(parsed);return;}
+  VP.applyParsedImport(parsed,source);
+};
+VP.applyParsedImport=function(parsed,source){
+  VP.state=VP.normalize(parsed); VP.dataSource=source||'Imported JSON feed';
+  VP.pendingImport=null;
+  VP.save(); VP.closeModal(); VP.goHome();
+  VP.toast('Game data imported');
+};
+VP.applyPendingImport=function(){
+  if(VP.pendingImport){VP.applyParsedImport(VP.pendingImport.parsed,VP.pendingImport.source);}
+};
+VP.confirmImport=function(parsed){
+  var si=parsed.saveInfo||{}, m=si.money||{};
+  var moneyLine='';
+  if(m.cash!=null||m.checking!=null||m.savings!=null){
+    var f=function(v){return (v==null)?'—':VP.money0(v);};
+    moneyLine='<div class="row between small" style="margin-top:10px"><span class="muted">Cash / Checking / Savings</span><b>'+f(m.cash)+' · '+f(m.checking)+' · '+f(m.savings)+'</b></div>';
+  }
+  var older=(parsed.syncedAt&&VP.state.syncedAt&&parsed.syncedAt<VP.state.syncedAt);
+  VP.modal('<h2>Import this save?</h2>'
+   +'<div class="row between small"><span class="muted">Mission</span><b>'+VP.esc(si.title||'Unknown save')+'</b></div>'
+   +(si.savedAtUtc?'<div class="row between small" style="margin-top:10px"><span class="muted">Saved</span><b>'+VP.esc(si.savedAtUtc)+'</b></div>':'')
+   +(si.completionPercent!=null?'<div class="row between small" style="margin-top:10px"><span class="muted">Completion</span><b>'+si.completionPercent+'%</b></div>':'')
+   +moneyLine
+   +(older?'<p class="sub">This save is older than the data currently in Vice Phone.</p>':'')
+   +'<div class="btn-row"><button class="btn ghost" onclick="VP.closeModal()">Cancel</button>'
+   +'<button class="btn lime" onclick="VP.applyPendingImport()">Import save</button></div>');
 };
 VP.confirmReset=function(){
   VP.modal('<h2>Reset phone?</h2><p class="sub">Restores the simulated Leonida snapshot and clears chats, garages, scans and transactions.</p>'
@@ -103,7 +136,7 @@ VP.settingsView=function(){
   var row=function(label,desc,key){return '<div class="setrow"><div><div class="bold small">'+label+'</div><div class="tiny dim">'+desc+'</div></div><button class="switch '+(s[key]?'on':'')+'" onclick="VP.toggleSet(\''+key+'\')"></button></div>';};
   return '<div class="app">'+VP.appbar({app:'settings'},'Settings','Vice Phone · Leonida Link')
    +'<div class="content">'
-   +'<div class="card" style="display:flex;align-items:center;gap:14px">'+VP.avatar(VP.state.player.name,'linear-gradient(135deg,#ff2d95,#7b2ff7)','lg')
+   +'<div class="card" style="display:flex;align-items:center;gap:14px">'+VP.avatar(VP.state.player.name,'linear-gradient(135deg,#ff2d95,#7b2ff7)','lg','player_lucia')
    +'<div class="grow"><div class="ttl">'+VP.esc(VP.state.player.name)+'</div><div class="sub">'+VP.esc(VP.state.player.handle)+' · Level '+VP.state.player.level+'</div></div><span class="chip on">Linked</span></div>'
    +'<div class="section-label">Wallpaper</div><div class="card"><div class="swatch" style="flex-wrap:wrap">'+walls+'</div><div class="tiny dim" style="margin-top:10px">'+(VP.WALL_NAMES||[]).join(' · ')+'</div></div>'
    +'<div class="section-label">Ringtone</div><div class="card" style="padding-top:4px;padding-bottom:4px">'+rings+'</div>'
@@ -113,6 +146,7 @@ VP.settingsView=function(){
    +'<div class="section-label">Leonida Link · game data</div><div class="card">'
    +'<div class="row between"><span class="small">Source</span><span class="chip cyan">'+VP.esc(VP.dataSource)+'</span></div>'
    +'<div class="row between small" style="margin-top:10px"><span class="muted">Last sync</span><b>'+VP.ago(VP.state.syncedAt)+'</b></div>'
+   +(VP.state.saveInfo?'<div class="row between small" style="margin-top:10px"><span class="muted">Save</span><b>'+VP.esc(VP.state.saveInfo.title||'')+(VP.state.saveInfo.completionPercent!=null?' · '+VP.state.saveInfo.completionPercent+'%':'')+'</b></div>':'')
    +'<div class="btn-row"><button class="btn cyan" onclick="VP.sync();VP.render()">Sync now</button></div>'
    +'<div class="btn-row"><button class="btn ghost" onclick="VP.exportData()">Export JSON</button><button class="btn ghost" onclick="VP.importData()">Import JSON</button></div>'
    +'</div>'

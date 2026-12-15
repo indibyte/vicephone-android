@@ -4,8 +4,22 @@
   var VP = window.VP || (window.VP = {});
 
   /* ---------------- Scooter Bros ---------------- */
+  /* Owned vehicles from the save (state.vehicles) when present; the seeded
+     catalogue is the fallback. Base fee is app-side (delivery pricing is not
+     stored in the save). */
+  VP.scooterVehicles = function () {
+    var owned = VP.state && VP.state.vehicles;
+    if (owned && owned.length) {
+      return owned.map(function (v) {
+        return { n: v.model, sub: v.plate ? ('Plate ' + v.plate) : 'Owned vehicle', fee: 120 };
+      });
+    }
+    return VP.SCOOTERS;
+  };
+
   VP.scooterPrice = function () {
-    var v = VP.SCOOTERS[VP.scooter.vehicle] || VP.SCOOTERS[0];
+    var list = VP.scooterVehicles();
+    var v = list[VP.scooter.vehicle] || list[0];
     return v.fee + VP.scooter.dist * 35 + (VP.scooter.damaged ? 250 : 0);
   };
 
@@ -26,7 +40,8 @@
     if (s.player.checking < price) { VP.toast('Not enough in checking', false); return; }
     s.player.checking -= price;
     VP.addTxn('Scooter Bros delivery', -price);
-    var v = VP.SCOOTERS[VP.scooter.vehicle] || VP.SCOOTERS[0];
+    var list = VP.scooterVehicles();
+    var v = list[VP.scooter.vehicle] || list[0];
     s.delivery = {
       car: v.n, price: price, status: 'enroute',
       arriveAt: Date.now() + (8 + VP.scooter.dist * 3) * 1000
@@ -38,7 +53,7 @@
 
   VP.scooterView = function () {
     var s = VP.state, sc = VP.scooter;
-    var vehicles = VP.SCOOTERS.map(function (v, i) {
+    var vehicles = VP.scooterVehicles().map(function (v, i) {
       return '<div class="listrow" onclick="VP.scooterSetVehicle(' + i + ')" style="border-radius:14px;padding:12px">' +
         '<div class="avatar sq" style="background:' + (i === sc.vehicle ? 'linear-gradient(135deg,#ff9a3d,#ff5e00)' : 'rgba(255,255,255,.08)') + '">' +
           VP.svg('scooter', 22) + '</div>' +

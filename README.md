@@ -44,6 +44,64 @@ Settings → **Export JSON** shows the exact state shape, and **Import JSON**
 lets you paste a compatible state (for example from a save parser or a future
 companion feed) — missing fields fall back to defaults.
 
+## Updating from a real GTA VI save
+
+`tools/save_to_vicephone.py` converts a decrypted story-save body into a
+Vice Phone import file. The seed snapshot in `assets/www/data.js` was updated
+this way from the `SARC0015` autosave in `0009000000000001`:
+
+1. Decrypt a slot blob (`SARCxxxx~.../vN/0`) with an external save tool, e.g.
+   [alfizari/GTA-6-Save-decrypt](https://github.com/alfizari/GTA-6-Save-decrypt):
+   `python gta6_save_tool.py decrypt <slot-file-0> decrypted.json`
+   (that tool is not bundled here — it carries the game's save protection).
+2. Convert it: `py -3 tools/save_to_vicephone.py --jsav decrypted.json
+   --save-dir <.../00000000-...-00007952987a> --hash-names hash-names.json
+   --out vicephone-import.json`
+3. Get `vicephone-import.json` into Settings → **Import JSON** → **Pick JSON
+   file…** (or paste its contents). A confirm sheet shows the save's mission,
+   date, completion and balances before anything is overwritten; imports
+   older than the current state are flagged. Imported fields: world clock,
+   cash/checking/savings/stash, health, wanted evidence, recent bank
+   transactions, all resolvable news titles, garage ownership, recovered
+   message threads, SIM contacts, owned vehicles (model + plate, shown in
+   Scooter Bros), weather season, and a `saveInfo` provenance block shown in
+   Settings. (You can also bake values into `VP.seed` in `data.js`, as was
+   done for the bundled snapshot.)
+
+### Automated: watch the PC save folder
+
+`tools/watch_save.py` polls your LARP/Victory/Darner/Foxhound save folder,
+debounces the newest *complete* autosave version, decrypts it with your
+local copy of the external tool above, parses it, and writes
+`vicephone-import.json` (previous file kept as `.bak`):
+
+```bash
+py -3 tools/watch_save.py --once --decrypt-tool /path/to/gta6_save_tool.py \
+    --save-dir "C:/.../0009000000000001/00000000-...-00007952987a" \
+    --out-dir ~/VicePhoneSync     # e.g. a OneDrive folder synced to the phone
+py -3 tools/watch_save.py --watch --interval 15   # keep running while you play
+```
+
+Without `--save-dir` it searches the common runner data roots under
+`%LOCALAPPDATA%` (and `%APPDATA%\GimzzyLarp`). Drop the community
+`hash-names.json` next to the script in `tools/` if you want news titles
+resolved. Then copy/sync the output file to the phone and pick it in-app
+as above. On the emulator you can shortcut the copy:
+`adb push vicephone-import.json /sdcard/Download/`.
+
+Limits of what the save actually contains (verified against a real save):
+message texts are template hashes — only those present in the runtime-names
+dictionary are recovered (52 of 758 in the reference save; thread→contact
+identity is not stored, so direct chats show as “Unknown contact” and group
+chats are named from their opener); unresolved contacts likewise have no
+readable name yet. Photo files, social-post authors/media, article bodies,
+fitness attribute names, and weather temperature/forecast live in game data
+files, not the save — those sections keep their seeded content (fitness
+health and weather season do come from the save).
+Treat decrypted saves and `vicephone-import.json` as private — they contain
+your progression — and do not commit them to a public repository
+(`vicephone-import.json` is gitignored).
+
 ## Privacy
 
 Fully offline. The only permission requested is `VIBRATE` (haptics). No
